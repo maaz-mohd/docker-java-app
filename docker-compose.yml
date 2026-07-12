@@ -1,0 +1,77 @@
+# ================================================================
+# docker-compose.yml
+# ----------------------------------------------------------------
+# This file describes all the containers ("services") our app
+# needs, and how they connect to each other. Instead of running
+# many "docker run ..." commands by hand, we just run:
+#
+#     docker compose up --build
+#
+# and Compose starts everything for us in the right order.
+# ================================================================
+
+version: "3.9"
+
+services:
+
+  # ---- Our Java application ------------------------------------
+  app:
+    build: .              # Build the image from the Dockerfile in this folder
+    container_name: java-app
+    ports:
+      - "8080:8080"        # host_port:container_port -> visit localhost:8080
+    env_file:
+      - .env                # Load DB_USER, DB_PASSWORD, etc. from this file
+    environment:
+      - DB_HOST=db          # "db" is the service name below, Docker resolves it automatically
+    depends_on:
+      - db                  # Start the database before starting the app
+    networks:
+      - app-network
+
+  # ---- Postgres database -----------------------------------------
+  db:
+    image: postgres:16-alpine
+    container_name: java-app-db
+    env_file:
+      - .env
+    environment:
+      - POSTGRES_DB=${DB_NAME}
+      - POSTGRES_USER=${DB_USER}
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data          # Keeps data even if the container is removed
+      - ./init-scripts:/docker-entrypoint-initdb.d # Runs init.sql the first time the DB starts
+    networks:
+      - app-network
+
+  # ---- pgAdmin: a web UI for viewing the database (optional) ------
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: java-app-pgadmin
+    env_file:
+      - .env
+    environment:
+      - PGADMIN_DEFAULT_EMAIL=${PGADMIN_EMAIL}
+      - PGADMIN_DEFAULT_PASSWORD=${PGADMIN_PASSWORD}
+    ports:
+      - "5050:80"           # Visit localhost:5050 in your browser
+    depends_on:
+      - db
+    networks:
+      - app-network
+
+
+# ---- Networks -----------------------------------------------------
+# A private network so the containers can talk to each other by
+# service name (e.g. the app reaches the database at "db:5432").
+networks:
+  app-network:
+    driver: bridge
+
+
+# ---- Volumes --------------------------------------------------------
+# Named volumes let data survive even after containers are stopped
+# or removed (e.g. your database rows won't disappear).
+volumes:
+  db-data:

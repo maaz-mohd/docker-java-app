@@ -1,0 +1,45 @@
+# ================================================================
+# .github/workflows/docker-build.yml
+# ----------------------------------------------------------------
+# This is a GitHub Actions "workflow". It runs automatically on
+# GitHub's servers whenever we push code, and checks that our
+# project still builds correctly.
+#
+# Think of it as an automatic robot that does:
+#   1. Downloads our code
+#   2. Installs Java
+#   3. Runs "mvn clean package" to build + test the app
+#
+# If any step fails, GitHub shows a red X on the commit so we know
+# something broke.
+# ================================================================
+
+name: Build and Test
+
+# When should this workflow run?
+on:
+  push:
+    branches: [ "master" ]        # every time we push to master
+  pull_request:
+    branches: [ "master" ]        # every time someone opens a PR into master
+
+jobs:
+  build:
+    name: Build with Maven
+    runs-on: ubuntu-latest          # the workflow runs on a fresh Ubuntu machine
+
+    steps:
+      # Step 1: Get our code onto the machine
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      # Step 2: Install Java 17 (needed to build a Spring Boot app)
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: "17"
+          distribution: "temurin"
+
+      # Step 3: Build the project and run tests
+      - name: Build and test with Maven
+        run: mvn clean package
